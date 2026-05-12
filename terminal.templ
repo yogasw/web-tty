@@ -1,0 +1,98 @@
+package main
+
+templ TerminalPage() {
+	<!DOCTYPE html>
+	<html>
+	<head>
+		<meta charset="UTF-8"/>
+		<title>Terminal</title>
+		<style>
+			* { margin: 0; padding: 0; box-sizing: border-box; }
+			html, body {
+				width: 100%;
+				height: 100%;
+				background: #1a1a1a;
+				font-family: 'Menlo', 'Monaco', monospace;
+				color: #f0f0f0;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 10px 16px;
+				background: #111;
+				border-bottom: 1px solid #333;
+			}
+			header span { font-size: 14px; color: #aaa; }
+			#tty-btn {
+				padding: 6px 16px;
+				border-radius: 6px;
+				border: 1px solid #444;
+				cursor: pointer;
+				font-size: 13px;
+				font-family: monospace;
+				background: #2a2a2a;
+				color: #f0f0f0;
+				transition: all 0.2s;
+			}
+			#tty-btn.running {
+				background: #1a3a1a;
+				border-color: #4caf50;
+				color: #4caf50;
+			}
+			#tty-btn:hover { opacity: 0.8; }
+			#terminal-container {
+				width: 100%;
+				height: calc(100% - 45px);
+				display: none;
+			}
+			#terminal-container.visible { display: block; }
+			iframe { width: 100%; height: 100%; border: none; }
+			#placeholder {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				height: calc(100% - 45px);
+				color: #444;
+				font-size: 14px;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<span>Terminal</span>
+			<button id="tty-btn" onclick="toggleTTY()">▶ TTY</button>
+		</header>
+		<div id="placeholder">Click TTY to start terminal</div>
+		<div id="terminal-container">
+			<iframe id="tty-frame" src=""></iframe>
+		</div>
+		<script>
+			let running = false;
+			async function toggleTTY() {
+				const btn = document.getElementById('tty-btn');
+				btn.disabled = true;
+				btn.textContent = '...';
+				if (!running) {
+					await fetch('/tty/start', { method: 'POST' });
+					document.getElementById('tty-frame').src = '/tty/';
+					document.getElementById('terminal-container').classList.add('visible');
+					document.getElementById('placeholder').style.display = 'none';
+					btn.textContent = '■ TTY';
+					btn.classList.add('running');
+					running = true;
+				} else {
+					await fetch('/tty/stop', { method: 'POST' });
+					document.getElementById('tty-frame').src = '';
+					document.getElementById('terminal-container').classList.remove('visible');
+					document.getElementById('placeholder').style.display = 'flex';
+					btn.textContent = '▶ TTY';
+					btn.classList.remove('running');
+					running = false;
+				}
+				btn.disabled = false;
+			}
+		</script>
+	</body>
+	</html>
+}
