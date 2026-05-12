@@ -1,6 +1,7 @@
-package main
+package webtty
 
-templ TerminalPage() {
+// TerminalPage renders a full standalone HTML page with the terminal widget.
+templ TerminalPage(prefix string) {
 	<!DOCTYPE html>
 	<html>
 	<head>
@@ -8,91 +9,194 @@ templ TerminalPage() {
 		<title>Terminal</title>
 		<style>
 			* { margin: 0; padding: 0; box-sizing: border-box; }
-			html, body {
-				width: 100%;
-				height: 100%;
-				background: #1a1a1a;
-				font-family: 'Menlo', 'Monaco', monospace;
-				color: #f0f0f0;
-			}
-			header {
-				display: flex;
-				align-items: center;
-				justify-content: space-between;
-				padding: 10px 16px;
-				background: #111;
-				border-bottom: 1px solid #333;
-			}
-			header span { font-size: 14px; color: #aaa; }
-			#tty-btn {
-				padding: 6px 16px;
-				border-radius: 6px;
-				border: 1px solid #444;
-				cursor: pointer;
-				font-size: 13px;
-				font-family: monospace;
-				background: #2a2a2a;
-				color: #f0f0f0;
-				transition: all 0.2s;
-			}
-			#tty-btn.running {
-				background: #1a3a1a;
-				border-color: #4caf50;
-				color: #4caf50;
-			}
-			#tty-btn:hover { opacity: 0.8; }
-			#terminal-container {
-				width: 100%;
-				height: calc(100% - 45px);
-				display: none;
-			}
-			#terminal-container.visible { display: block; }
-			iframe { width: 100%; height: 100%; border: none; }
-			#placeholder {
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				height: calc(100% - 45px);
-				color: #444;
-				font-size: 14px;
-			}
+			html, body { width: 100%; height: 100%; background: #1a1a1a; }
 		</style>
 	</head>
-	<body>
-		<header>
-			<span>Terminal</span>
-			<button id="tty-btn" onclick="toggleTTY()">▶ TTY</button>
-		</header>
-		<div id="placeholder">Click TTY to start terminal</div>
-		<div id="terminal-container">
-			<iframe id="tty-frame" src=""></iframe>
-		</div>
-		<script>
-			let running = false;
-			async function toggleTTY() {
-				const btn = document.getElementById('tty-btn');
-				btn.disabled = true;
-				btn.textContent = '...';
-				if (!running) {
-					await fetch('/tty/start', { method: 'POST' });
-					document.getElementById('tty-frame').src = '/tty/';
-					document.getElementById('terminal-container').classList.add('visible');
-					document.getElementById('placeholder').style.display = 'none';
-					btn.textContent = '■ TTY';
-					btn.classList.add('running');
-					running = true;
-				} else {
-					await fetch('/tty/stop', { method: 'POST' });
-					document.getElementById('tty-frame').src = '';
-					document.getElementById('terminal-container').classList.remove('visible');
-					document.getElementById('placeholder').style.display = 'flex';
-					btn.textContent = '▶ TTY';
-					btn.classList.remove('running');
-					running = false;
-				}
-				btn.disabled = false;
-			}
-		</script>
+	<body style="width:100%;height:100%;">
+		@TerminalWidget(prefix)
 	</body>
 	</html>
+}
+
+// TerminalWidget renders just the terminal widget — no html/head/body.
+// Embed this in your own templ layout.
+//
+//	@webtty.TerminalWidget("/tty")
+templ TerminalWidget(prefix string) {
+	<div id="wtty" data-prefix={ prefix } style="display:flex;flex-direction:column;width:100%;height:100%;background:#1a1a1a;font-family:'Menlo','Monaco',monospace;color:#f0f0f0;">
+		<style>
+			.wtty-header{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#111;border-bottom:1px solid #333;flex-shrink:0;}
+			.wtty-title{font-size:13px;color:#888;}
+			.wtty-controls{display:flex;align-items:center;gap:8px;}
+			.wtty-status{font-size:12px;font-family:monospace;padding:2px 6px;border-radius:4px;background:#222;color:#666;}
+			.wtty-status--spawning{color:#f0c040;}
+			.wtty-status--connecting{color:#60a0f0;}
+			.wtty-status--reconnecting{color:#f08040;}
+			.wtty-status--connected{color:#4caf50;}
+			.wtty-status--disconnected,.wtty-status--error,.wtty-status--killed{color:#e05050;}
+			.wtty-status--stopped{color:#555;}
+			.wtty-btn{padding:5px 14px;border-radius:5px;border:1px solid #444;cursor:pointer;font-size:12px;font-family:monospace;background:#2a2a2a;color:#eee;transition:opacity .15s;}
+			.wtty-btn:hover:not(:disabled){opacity:.75;}
+			.wtty-btn:disabled{opacity:.4;cursor:default;}
+			.wtty-btn--kill{border-color:#5a2020;color:#e06060;background:#2a1a1a;}
+			.wtty-progress{display:none;align-items:center;gap:10px;padding:10px 14px;background:#161616;border-bottom:1px solid #2a2a2a;font-size:12px;color:#888;flex-shrink:0;}
+			@keyframes wtty-spin{to{transform:rotate(360deg);}}
+			.wtty-spinner{width:14px;height:14px;border:2px solid #333;border-top-color:#60a0f0;border-radius:50%;animation:wtty-spin .7s linear infinite;flex-shrink:0;}
+			.wtty-body{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+			.wtty-placeholder{display:flex;align-items:center;justify-content:center;flex:1;color:#383838;font-size:13px;}
+			.wtty-frame-wrap{display:none;flex:1;}
+			.wtty-frame-wrap iframe{width:100%;height:100%;border:none;}
+		</style>
+		<div class="wtty-header">
+			<span class="wtty-title">Terminal</span>
+			<div class="wtty-controls">
+				<span id="wtty-status" class="wtty-status wtty-status--stopped">● stopped</span>
+				<button id="wtty-kill-btn" class="wtty-btn wtty-btn--kill" style="display:none" onclick="wttyKill(">✕ Kill</button>
+				<button id="wtty-btn" class="wtty-btn" onclick="wttyToggle()">▶ Start</button>
+			</div>
+		</div>
+		<div id="wtty-progress" class="wtty-progress">
+			<div class="wtty-spinner"></div>
+			<span id="wtty-progress-text">Starting...</span>
+		</div>
+		<div class="wtty-body">
+			<div id="wtty-placeholder" class="wtty-placeholder">Click Start to open terminal</div>
+			<div id="wtty-frame-wrap" class="wtty-frame-wrap">
+				<iframe id="wtty-frame" src=""></iframe>
+			</div>
+		</div>
+	</div>
+	@wttyScript()
+}
+
+script wttyScript() {
+	(function() {
+		var root = document.getElementById('wtty');
+		var prefix = root ? root.dataset.prefix : '';
+		var running = false;
+		var reloadCount = 0;
+		var lastReload = 0;
+
+		function status(cls, text) {
+			var el = document.getElementById('wtty-status');
+			el.className = 'wtty-status wtty-status--' + cls;
+			el.textContent = text;
+		}
+
+		function progress(text) {
+			var p = document.getElementById('wtty-progress');
+			if (text) {
+				p.style.display = 'flex';
+				document.getElementById('wtty-progress-text').textContent = text;
+			} else {
+				p.style.display = 'none';
+			}
+		}
+
+		function placeholder(text) {
+			var el = document.getElementById('wtty-placeholder');
+			el.textContent = text || '';
+			el.style.display = text ? 'flex' : 'none';
+		}
+
+		function showFrame(visible) {
+			document.getElementById('wtty-frame-wrap').style.display = visible ? 'flex' : 'none';
+			document.getElementById('wtty-placeholder').style.display = visible ? 'none' : 'flex';
+		}
+
+		async function doStart() {
+			var btn = document.getElementById('wtty-btn');
+			btn.disabled = true;
+			btn.textContent = '...';
+			status('spawning', '◌ spawning');
+			progress('Spawning terminal...');
+
+			try {
+				var res = await fetch(prefix + '/start', { method: 'POST' });
+				if (!res.ok) throw new Error(await res.text());
+
+				progress('Connecting...');
+				status('connecting', '◌ connecting');
+
+				reloadCount = 0;
+				lastReload = Date.now();
+
+				var frame = document.getElementById('wtty-frame');
+				frame.onload = function() {
+					var now = Date.now();
+					var elapsed = now - lastReload;
+					lastReload = now;
+
+					if (reloadCount > 0 && elapsed < 2500) {
+						reloadCount++;
+						status('reconnecting', '◌ reconnecting (' + reloadCount + ')');
+						if (reloadCount > 3) {
+							frame.src = '';
+							showFrame(false);
+							placeholder('Connection lost. Click Start to retry.');
+							progress(null);
+							status('disconnected', '✗ disconnected');
+							document.getElementById('wtty-kill-btn').style.display = 'none';
+							btn.textContent = '▶ Start';
+							btn.disabled = false;
+							running = false;
+						}
+						return;
+					}
+
+					reloadCount = 1;
+					progress(null);
+					status('connected', '● connected');
+					showFrame(true);
+					document.getElementById('wtty-kill-btn').style.display = '';
+					btn.textContent = '■ Stop';
+					btn.disabled = false;
+					running = true;
+				};
+
+				frame.src = prefix + '/';
+			} catch(e) {
+				progress(null);
+				placeholder('Error: ' + e.message);
+				status('error', '✗ error');
+				btn.textContent = '▶ Start';
+				btn.disabled = false;
+				running = false;
+			}
+		}
+
+		async function doStop() {
+			var btn = document.getElementById('wtty-btn');
+			btn.disabled = true;
+			try { await fetch(prefix + '/stop', { method: 'POST' }); } catch(_) {}
+			document.getElementById('wtty-frame').src = '';
+			showFrame(false);
+			placeholder('Click Start to open terminal');
+			progress(null);
+			document.getElementById('wtty-kill-btn').style.display = 'none';
+			status('stopped', '● stopped');
+			btn.textContent = '▶ Start';
+			btn.disabled = false;
+			running = false;
+		}
+
+		async function doKill() {
+			var btn = document.getElementById('wtty-btn');
+			btn.disabled = true;
+			document.getElementById('wtty-kill-btn').disabled = true;
+			try { await fetch(prefix + '/kill', { method: 'POST' }); } catch(_) {}
+			document.getElementById('wtty-frame').src = '';
+			showFrame(false);
+			placeholder('Terminal killed. Click Start to restart.');
+			progress(null);
+			document.getElementById('wtty-kill-btn').style.display = 'none';
+			status('killed', '✗ killed');
+			btn.textContent = '▶ Start';
+			btn.disabled = false;
+			running = false;
+		}
+
+		window.wttyToggle = function() { running ? doStop() : doStart(); };
+		window.wttyKill   = function() { doKill(); };
+	})();
 }

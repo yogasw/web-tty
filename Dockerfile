@@ -2,14 +2,12 @@ FROM golang:1.25-bookworm AS builder
 
 WORKDIR /app
 
-RUN go install github.com/a-h/templ/cmd/templ@latest
-
 COPY go.mod go.sum ./
 RUN go mod download
 
-COPY tty.go terminal.templ ./
-RUN templ generate
-RUN CGO_ENABLED=0 GOOS=linux go build -o tty-runner .
+COPY webtty.go terminal.templ terminal_templ.go ./
+COPY cmd/ ./cmd/
+RUN CGO_ENABLED=0 GOOS=linux go build -o tty-runner ./cmd/web-tty/
 
 RUN go install github.com/sorenisanerd/gotty@latest && \
     cp $(which gotty) /app/gotty
