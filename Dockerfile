@@ -19,12 +19,20 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
         bash \
         ca-certificates \
+        curl \
+        wget \
+        git \
+        sudo \
+        vim \
+        procps \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -u 1001 -s /bin/bash claude && \
     mkdir -p /home/claude/.claude && \
     chown -R claude:claude /home/claude/.claude && \
-    chmod 700 /home/claude/.claude
+    chmod 700 /home/claude/.claude && \
+    echo "claude ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/claude && \
+    chmod 440 /etc/sudoers.d/claude
 
 COPY --from=builder /app/tty-runner  /usr/local/bin/tty-runner
 COPY --from=builder /app/gotty       /usr/local/bin/gotty
