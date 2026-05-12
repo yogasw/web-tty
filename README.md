@@ -20,9 +20,20 @@ go install github.com/sorenisanerd/gotty@latest
 
 ## Install
 
+Pastikan project kamu sudah menjadi Go module. Jika belum, inisialisasi dulu:
+
+```bash
+go mod init your-module-name
+```
+
+Lalu tambahkan library ini:
+
 ```bash
 go get github.com/yogasw/web-tty
 ```
+
+> **Note:** `go get` hanya bisa dijalankan di dalam Go module (direktori yang punya `go.mod`).
+> Jika kamu mendapat error _"go.mod file not found"_, jalankan `go mod init` terlebih dahulu.
 
 ## Usage
 
