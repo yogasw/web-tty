@@ -71,15 +71,23 @@ func proxyWebSocket(w http.ResponseWriter, r *http.Request) {
 	if r.URL.RawQuery != "" {
 		targetURL += "?" + r.URL.RawQuery
 	}
+	reqSubprotocols := websocket.Subprotocols(r)
 	header := http.Header{}
 	header.Set("Origin", "http://127.0.0.1:8081")
-	backendConn, _, err := websocket.DefaultDialer.Dial(targetURL, header)
+	if len(reqSubprotocols) > 0 {
+		header["Sec-WebSocket-Protocol"] = reqSubprotocols
+	}
+	backendConn, backendResp, err := websocket.DefaultDialer.Dial(targetURL, header)
 	if err != nil {
 		http.Error(w, "failed to connect to gotty ws", http.StatusBadGateway)
 		return
 	}
 	defer backendConn.Close()
-	clientConn, err := upgrader.Upgrade(w, r, nil)
+	var respHeader http.Header
+	if backendResp != nil && backendResp.Header.Get("Sec-WebSocket-Protocol") != "" {
+		respHeader = http.Header{"Sec-WebSocket-Protocol": {backendResp.Header.Get("Sec-WebSocket-Protocol")}}
+	}
+	clientConn, err := upgrader.Upgrade(w, r, respHeader)
 	if err != nil {
 		return
 	}
