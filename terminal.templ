@@ -1,7 +1,8 @@
 package webtty
 
 // TerminalPage renders a full standalone HTML page with the terminal widget.
-templ TerminalPage(prefix string) {
+// theme: "dark" (default), "light", or "auto" (follows system preference).
+templ TerminalPage(prefix, theme string) {
 	<!DOCTYPE html>
 	<html>
 	<head>
@@ -9,49 +10,61 @@ templ TerminalPage(prefix string) {
 		<title>Terminal</title>
 		<style>
 			* { margin: 0; padding: 0; box-sizing: border-box; }
-			html, body { width: 100%; height: 100%; background: #1a1a1a; }
+			html, body { width: 100%; height: 100%; }
+			body { background: #1a1a1a; }
+			body:has([data-theme="light"]) { background: #f5f5f5; }
 		</style>
 	</head>
 	<body style="width:100%;height:100%;">
-		@TerminalWidget(prefix)
+		@TerminalWidget(prefix, theme)
 	</body>
 	</html>
 }
 
 // TerminalWidget renders just the terminal widget — no html/head/body.
-// Embed this in your own templ layout.
+// Embed in your own templ layout.
 //
-//	@webtty.TerminalWidget("/tty")
-templ TerminalWidget(prefix string) {
-	<div id="wtty" data-prefix={ prefix } style="display:flex;flex-direction:column;width:100%;height:100%;background:#1a1a1a;font-family:'Menlo','Monaco',monospace;color:#f0f0f0;">
+//	@webtty.TerminalWidget("/tty", "dark")
+//
+// theme: "dark" (default), "light", or "auto" (follows OS preference).
+templ TerminalWidget(prefix, theme string) {
+	if theme == "" {
+		{{ theme = "dark" }}
+	}
+	<div id="wtty" class="wtty-root" data-prefix={ prefix } data-theme={ theme }>
 		<style>
-			.wtty-header{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#111;border-bottom:1px solid #333;flex-shrink:0;}
-			.wtty-title{font-size:13px;color:#888;}
+			.wtty-root{display:flex;flex-direction:column;width:100%;height:100%;font-family:'Menlo','Monaco',monospace;}
+			.wtty-root[data-theme="dark"]{--bg:#1a1a1a;--header:#111;--border:#333;--text:#f0f0f0;--muted:#888;--dim:#555;--surface:#222;--surface2:#2a2a2a;--placeholder:#3a3a3a;--progress-bg:#161616;--progress-border:#2a2a2a;--spinner-track:#333;}
+			.wtty-root[data-theme="light"]{--bg:#fafafa;--header:#fff;--border:#e0e0e0;--text:#222;--muted:#666;--dim:#999;--surface:#f0f0f0;--surface2:#e8e8e8;--placeholder:#bbb;--progress-bg:#f5f5f5;--progress-border:#e0e0e0;--spinner-track:#ddd;}
+			@media (prefers-color-scheme: light){.wtty-root[data-theme="auto"]{--bg:#fafafa;--header:#fff;--border:#e0e0e0;--text:#222;--muted:#666;--dim:#999;--surface:#f0f0f0;--surface2:#e8e8e8;--placeholder:#bbb;--progress-bg:#f5f5f5;--progress-border:#e0e0e0;--spinner-track:#ddd;}}
+			@media (prefers-color-scheme: dark){.wtty-root[data-theme="auto"]{--bg:#1a1a1a;--header:#111;--border:#333;--text:#f0f0f0;--muted:#888;--dim:#555;--surface:#222;--surface2:#2a2a2a;--placeholder:#3a3a3a;--progress-bg:#161616;--progress-border:#2a2a2a;--spinner-track:#333;}}
+			.wtty-root{background:var(--bg);color:var(--text);}
+			.wtty-header{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:var(--header);border-bottom:1px solid var(--border);flex-shrink:0;}
+			.wtty-title{font-size:13px;color:var(--muted);}
 			.wtty-controls{display:flex;align-items:center;gap:8px;}
-			.wtty-status{font-size:12px;font-family:monospace;padding:2px 6px;border-radius:4px;background:#222;color:#666;}
+			.wtty-status{font-size:12px;font-family:monospace;padding:2px 6px;border-radius:4px;background:var(--surface);color:var(--dim);}
 			.wtty-status--spawning{color:#f0c040;}
-			.wtty-status--connecting{color:#60a0f0;}
-			.wtty-status--reconnecting{color:#f08040;}
-			.wtty-status--connected{color:#4caf50;}
-			.wtty-status--disconnected,.wtty-status--error,.wtty-status--killed{color:#e05050;}
-			.wtty-status--stopped{color:#555;}
-			.wtty-btn{padding:5px 14px;border-radius:5px;border:1px solid #444;cursor:pointer;font-size:12px;font-family:monospace;background:#2a2a2a;color:#eee;transition:opacity .15s;}
+			.wtty-status--connecting{color:#3a85d8;}
+			.wtty-status--reconnecting{color:#e07020;}
+			.wtty-status--connected{color:#2a9d3f;}
+			.wtty-status--disconnected,.wtty-status--error,.wtty-status--killed{color:#d04040;}
+			.wtty-btn{padding:5px 14px;border-radius:5px;border:1px solid var(--border);cursor:pointer;font-size:12px;font-family:monospace;background:var(--surface2);color:var(--text);transition:opacity .15s;}
 			.wtty-btn:hover:not(:disabled){opacity:.75;}
 			.wtty-btn:disabled{opacity:.4;cursor:default;}
-			.wtty-btn--kill{border-color:#5a2020;color:#e06060;background:#2a1a1a;}
-			.wtty-progress{display:none;align-items:center;gap:10px;padding:10px 14px;background:#161616;border-bottom:1px solid #2a2a2a;font-size:12px;color:#888;flex-shrink:0;}
+			.wtty-btn--kill{color:#d04040;}
+			.wtty-progress{display:none;align-items:center;gap:10px;padding:10px 14px;background:var(--progress-bg);border-bottom:1px solid var(--progress-border);font-size:12px;color:var(--muted);flex-shrink:0;}
 			@keyframes wtty-spin{to{transform:rotate(360deg);}}
-			.wtty-spinner{width:14px;height:14px;border:2px solid #333;border-top-color:#60a0f0;border-radius:50%;animation:wtty-spin .7s linear infinite;flex-shrink:0;}
+			.wtty-spinner{width:14px;height:14px;border:2px solid var(--spinner-track);border-top-color:#3a85d8;border-radius:50%;animation:wtty-spin .7s linear infinite;flex-shrink:0;}
 			.wtty-body{flex:1;display:flex;flex-direction:column;overflow:hidden;}
-			.wtty-placeholder{display:flex;align-items:center;justify-content:center;flex:1;color:#383838;font-size:13px;}
+			.wtty-placeholder{display:flex;align-items:center;justify-content:center;flex:1;color:var(--placeholder);font-size:13px;}
 			.wtty-frame-wrap{display:none;flex:1;}
-			.wtty-frame-wrap iframe{width:100%;height:100%;border:none;}
+			.wtty-frame-wrap iframe{width:100%;height:100%;border:none;background:#000;}
 		</style>
 		<div class="wtty-header">
 			<span class="wtty-title">Terminal</span>
 			<div class="wtty-controls">
 				<span id="wtty-status" class="wtty-status wtty-status--stopped">● stopped</span>
-				<button id="wtty-kill-btn" class="wtty-btn wtty-btn--kill" style="display:none" onclick="wttyKill(">✕ Kill</button>
+				<button id="wtty-kill-btn" class="wtty-btn wtty-btn--kill" style="display:none" onclick="wttyKill()">✕ Kill</button>
 				<button id="wtty-btn" class="wtty-btn" onclick="wttyToggle()">▶ Start</button>
 			</div>
 		</div>

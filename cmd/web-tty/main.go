@@ -11,7 +11,11 @@ func main() {
 	tty := webtty.New(webtty.Config{Prefix: "/tty"})
 
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		webtty.TerminalPage("/tty").Render(r.Context(), w)
+		theme := r.URL.Query().Get("theme")
+		if theme == "" {
+			theme = "dark"
+		}
+		webtty.TerminalPage("/tty", theme).Render(r.Context(), w)
 	})
 	http.Handle("/tty/", tty.Handler())
 

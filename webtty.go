@@ -158,6 +158,7 @@ func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Poll until gotty is ready (max 8s)
 	checkURL := fmt.Sprintf("http://%s:%d/", s.cfg.GottyAddr, s.cfg.GottyPort)
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
