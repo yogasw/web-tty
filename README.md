@@ -21,7 +21,7 @@ go install github.com/sorenisanerd/gotty@latest
 ## Install
 
 ```bash
-go get github.com/yogaaja22/web-tty
+go get github.com/yogasw/web-tty
 ```
 
 ## Usage
@@ -34,7 +34,7 @@ package main
 import (
 	"net/http"
 
-	webtty "github.com/yogaaja22/web-tty"
+	webtty "github.com/yogasw/web-tty"
 )
 
 func main() {
@@ -62,7 +62,7 @@ The widget is just a `<div>` + scoped styles + script — drop it anywhere.
 ```templ
 package mypage
 
-import webtty "github.com/yogaaja22/web-tty"
+import webtty "github.com/yogasw/web-tty"
 
 templ DevToolsPage() {
 	<!DOCTYPE html>
@@ -87,7 +87,7 @@ mux.Handle("/tools/tty/", tty.Handler())
 ### Standalone (Docker)
 
 ```bash
-git clone https://github.com/yogaaja22/web-tty.git
+git clone https://github.com/yogasw/web-tty.git
 cd web-tty
 docker build -t web-tty .
 docker run -p 8080:8080 web-tty

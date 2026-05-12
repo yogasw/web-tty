@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
-	webtty "github.com/yogaaja22/web-tty"
+	webtty "github.com/yogasw/web-tty"
 )
 
 func main() {

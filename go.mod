@@ -1,4 +1,4 @@
-module github.com/yogaaja22/web-tty
+module github.com/yogasw/web-tty
 
 go 1.25.0
 

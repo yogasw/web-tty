@@ -1,10 +1,30 @@
+# Binaries
 tty-runner
 gotty
+*.exe
+*.out
+
+# Build artifacts
+dist/
+bin/
+
+# Go test cache
+*.test
+*.prof
+
+# Environment
+.env
+.env.*
+
+# Docker dev
 .docker-ca/
 Dockerfile.test
+
+# Node (used for browser testing only)
 node_modules/
-package-lock.json
 package.json
-test-browser.js
-test-theme.js
+package-lock.json
+
+# Test & dev scripts
+test-*.js
 screenshots/
